@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini POS with Google Sheet</title>
+<style>
+  body {
+    margin:0;
+    font-family:'Segoe UI',sans-serif;
+    display:flex;
+    flex-direction:row;
+    height:100vh;
+    background:#f0f2f5;
+  }
+  .left, .right {
+    padding:20px;
+    overflow-y:auto;
+  }
+  .left {
+    flex:2;
+    background:#fff;
+    border-right:2px solid #e5e5e5;
+  }
+  .right {
+    flex:1;
+    background:#fafafa;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+  }
+  h2 {
+    margin:10px 0;
+    font-size:18px;
+    color:#007b83;
+  }
+  .category { margin-bottom:20px; }
+  .product-btn {
+    display:inline-block;
+    width:160px;
+    padding:15px;
+    margin:6px;
+    background:#007b83;
+    color:white;
+    border-radius:10px;
+    text-align:center;
+    font-size:14px;
+    cursor:pointer;
+    transition:.2s;
+    box-shadow:0 3px 6px rgba(0,0,0,0.1);
+  }
+  .product-btn:hover { background:#005f63; transform:scale(1.05); }
+  .slip {
+    background:#fff;
+    border-radius:12px;
+    padding:15px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.08);
+    flex-grow:1;
+    display:flex;
+    flex-direction:column;
+  }
+  .slip h3 { text-align:center; margin:0 0 10px; }
+  .slip-items { flex-grow:1; overflow-y:auto; margin-bottom:15px; }
+  .item {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin:6px 0;
+    font-size:14px;
+    flex-wrap:wrap;
+  }
+  .item span { flex:1; }
+  .qty-controls { display:flex; align-items:center; gap:5px; }
+  .qty-btn {
+    background:#007b83; color:#fff; border:none;
+    border-radius:5px; padding:2px 8px; cursor:pointer; font-size:14px;
+  }
+  .remove-btn {
+    background:#dc3545; color:#fff; border:none;
+    border-radius:5px; padding:2px 6px; cursor:pointer;
+  }
+  .totals { border-top:1px solid #ddd; padding-top:10px; }
+  .totals div { display:flex; justify-content:space-between; font-size:15px; margin:3px 0; }
+  .payable { color:#28a745; font-size:18px; font-weight:bold; }
+  button.checkout {
+    width:100%; padding:15px; background:#28a745;
+    color:white; border:none; border-radius:10px;
+    font-size:16px; cursor:pointer; margin-top:10px;
+  }
+  button.checkout:hover { background:#218838; }
+  .modal {
+    position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(0,0,0,0.5); display:none;
+    justify-content:center; align-items:center;
+    z-index:1000;
+  }
+  .modal-content {
+    background:#fff; padding:20px; border-radius:12px;
+    width:90%; max-width:400px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.2);
+  }
+  .modal-content h3 { text-align:center; color:#007b83; margin-top:0; }
+  .modal-content label { font-weight:600; display:block; margin-top:10px; }
+  .modal-content input, .modal-content textarea {
+    width:100%; padding:8px; border-radius:8px; border:1px solid #ccc; margin-top:5px; font-size:14px;
+  }
+  .modal-content textarea { resize:vertical; height:60px; }
+  .modal-actions { display:flex; justify-content:space-between; margin-top:15px; }
+  .btn { padding:10px 16px; border:none; border-radius:8px; font-size:14px; cursor:pointer; }
+  .btn-confirm { background:#28a745; color:#fff; }
+  .btn-cancel { background:#dc3545; color:#fff; }
+
+  /* 📱 Responsive */
+  @media (max-width: 768px) {
+    body { flex-direction:column; height:auto; }
+    .left, .right { flex:none; width:100%; border:none; }
+    .right { margin-top:10px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LEFT PRODUCTS -->
+<div class="left">
+  <!-- Cartons -->
+  <div class="category">
+    <h2>📦 Carton (15% Off)</h2>
+    <div class="product-btn" onclick="addItem('Good Shal Cookies Box - 8Pcs',160000,'carton')">Good Shal Cookies<br>160000</div>
+    <div class="product-btn" onclick="addItem('Daily Chicken Floss Cookie',255000,'carton')">Chicken Floss<br>255000</div>
+    <div class="product-btn" onclick="addItem('Daily Bean Cake Cookie',204000,'carton')">Bean Cake<br>204000</div>
+    <div class="product-btn" onclick="addItem('Dry Butter Cake',351000,'carton')">Dry Butter Cake<br>351000</div>
+    <div class="product-btn" onclick="addItem('Daily Maywee',180000,'carton')">Daily Maywee<br>180000</div>
+  </div>
+
+  <!-- Baskets -->
+  <div class="category">
+    <h2>🧺 Thadingyut Baskets (Qty Discount)</h2>
+    <div class="product-btn" onclick="addItem('Basket Set - 1',77100,'basket')">Basket Set - 1<br>77100</div>
+    <div class="product-btn" onclick="addItem('Basket Set - 2',75200,'basket')">Basket Set - 2<br>75200</div>
+    <div class="product-btn" onclick="addItem('Basket Set - 3',126600,'basket')">Basket Set - 3<br>126600</div>
+  </div>
+
+  <!-- Boxes -->
+  <div class="category">
+    <h2>🎁 Thadingyut Boxes (Qty Discount)</h2>
+    <div class="product-btn" onclick="addItem('Box Set - 1',56800,'box')">Box Set - 1<br>56800</div>
+    <div class="product-btn" onclick="addItem('Box Set - 2',46600,'box')">Box Set - 2<br>46600</div>
+    <div class="product-btn" onclick="addItem('Box Set - 3',132100,'box')">Box Set - 3<br>132100</div>
+  </div>
+
+  <!-- Cakes -->
+  <div class="category">
+    <h2>🎂 Cakes (10+ pcs = 10% Off)</h2>
+    <div class="product-btn" onclick="addItem('BDS100778 6+6',65000,'cake')">BDS100778 6+6<br>65000</div>
+    <div class="product-btn" onclick="addItem('BDS100779 6+6',60000,'cake')">BDS100779 6+6<br>60000</div>
+    <div class="product-btn" onclick="addItem('BDS100774 6 inch',43000,'cake')">BDS100774 6"&nbsp;Cake<br>43000</div>
+    <div class="product-btn" onclick="addItem('BDS100775 6 inch',35000,'cake')">BDS100775 6"&nbsp;Cake<br>35000</div>
+    <div class="product-btn" onclick="addItem('BDS100777 8 inch',53000,'cake')">BDS100777 8"&nbsp;Cake<br>53000</div>
+    <div class="product-btn" onclick="addItem('BDS100776 8 inch',68000,'cake')">BDS100776 8"&nbsp;Cake<br>68000</div>
+  </div>
+</div>
+
+<!-- RIGHT RECEIPT -->
+<div class="right">
+  <div class="slip">
+    <h3>🧾 Receipt</h3>
+    <div><strong>Order ID:</strong> <span id="orderId">#0001</span></div>
+    <div class="slip-items" id="slipItems"></div>
+    <div class="totals">
+      <div><span>Total Before:</span><span id="before">0</span></div>
+      <div><span>Discount:</span><span id="discount">0</span></div>
+      <div class="payable"><span>Total Payable:</span><span id="after">0</span></div>
+    </div>
+  </div>
+  <button class="checkout" onclick="openCheckout()">✅ Checkout</button>
+</div>
+
+<!-- Checkout Modal -->
+<div class="modal" id="checkoutModal">
+  <div class="modal-content">
+    <h3>Customer Info</h3>
+    <label>Name</label><input type="text" id="custName">
+    <label>Phone</label><input type="text" id="custPhone">
+    <label>Address</label><textarea id="custAddress"></textarea>
+    <label>Delivery Date</label><input type="date" id="custDate">
+    <label>Remark</label><textarea id="custRemark"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-confirm" onclick="confirmOrder()">Confirm</button>
+      <button class="btn btn-cancel" onclick="closeCheckout()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let cart = [];
+let orderCounter = 1;
+
+function generateOrderId() { return "#" + orderCounter.toString().padStart(4,'0'); }
+
+function addItem(name, price, type){
+  let item = cart.find(i=>i.name===name);
+  if(item){ item.qty++; } else { cart.push({name,price,qty:1,type}); }
+  updateSlip();
+}
+
+function updateSlip(){
+  document.getElementById("orderId").innerText=generateOrderId();
+  let slip=document.getElementById("slipItems"); slip.innerHTML="";
+  let beforeTotal=0,discountTotal=0;
+
+  cart.forEach((item,index)=>{
+    let lineTotal=item.price*item.qty;
+    let lineDiscount=0;
+
+    if(item.type==="carton"){ lineDiscount=lineTotal*0.15; }
+    if(item.type==="basket"||item.type==="box"){
+      if(item.qty>=30) lineDiscount=lineTotal*0.15;
+      else if(item.qty>=10) lineDiscount=lineTotal*0.10;
+      else if(item.qty>=3) lineDiscount=lineTotal*0.05;
+    }
+    if(item.type==="cake" && item.qty>=10){ lineDiscount=lineTotal*0.10; }
+
+    beforeTotal+=lineTotal;
+    discountTotal+=lineDiscount;
+
+    let row=document.createElement("div"); row.className="item";
+    row.innerHTML=`<span>${item.name}</span>
+      <div class="qty-controls">
+        <button class="qty-btn" onclick="changeQty(${index},-1)">-</button>
+        <span>${item.qty}</span>
+        <button class="qty-btn" onclick="changeQty(${index},1)">+</button>
+      </div>
+      <span>${lineTotal.toLocaleString()}</span>
+      <span style="color:#28a745;">- ${lineDiscount.toLocaleString()}</span>
+      <button class="remove-btn" onclick="removeItem(${index})">x</button>`;
+    slip.appendChild(row);
+  });
+
+  document.getElementById("before").innerText=beforeTotal.toLocaleString();
+  document.getElementById("discount").innerText=discountTotal.toLocaleString();
+  document.getElementById("after").innerText=(beforeTotal-discountTotal).toLocaleString();
+}
+
+function changeQty(index,delta){ 
+  cart[index].qty+=delta; 
+  if(cart[index].qty<=0) cart.splice(index,1); 
+  updateSlip(); 
+}
+function removeItem(index){ cart.splice(index,1); updateSlip(); }
+
+function openCheckout(){ if(cart.length===0){ alert("Cart empty"); return; } document.getElementById("checkoutModal").style.display="flex"; }
+function closeCheckout(){ document.getElementById("checkoutModal").style.display="none"; }
+
+function confirmOrder(){
+  let orderId = generateOrderId();
+  let payload = {
+    orderId: orderId,
+    name: document.getElementById("custName").value,
+    phone: document.getElementById("custPhone").value,
+    address: document.getElementById("custAddress").value,
+    date: document.getElementById("custDate").value,
+    remark: document.getElementById("custRemark").value,
+    before: parseNumber(document.getElementById("before").innerText),
+    discount: parseNumber(document.getElementById("discount").innerText),
+    after: parseNumber(document.getElementById("after").innerText),
+    items: cart
+  };
+
+  fetch("YOUR_SCRIPT_URL_HERE", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload)
+  })
+  .then(r => r.json())
+  .then(res => {
+    alert("Order Saved! " + JSON.stringify(res));
+    orderCounter++;
+    cart=[]; updateSlip(); closeCheckout();
+    document.getElementById("custName").value="";
+    document.getElementById("custPhone").value="";
+    document.getElementById("custAddress").value="";
+    document.getElementById("custDate").value="";
+    document.getElementById("custRemark").value="";
+  })
+  .catch(err => alert("Error: " + err));
+}
+
+function parseNumber(str){ return Number(str.replace(/,/g,"")) || 0; }
+</script>
+</body>
+</html>
